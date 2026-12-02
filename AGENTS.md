@@ -19,7 +19,7 @@ Guidance for AI coding agents and contributors. `CLAUDE.md` imports this file, a
 pnpm install   # install dependencies (npm / yarn are rejected by the preinstall hook)
 pnpm build     # bundle src/index.ts to dist/index.mjs with tsdown
 pnpm dev       # tsdown in watch mode
-pnpm lint      # prettier --check src, eslint, and tsc, in parallel via run-z
+pnpm lint      # prettier --check src, eslint, and tsc, in parallel via run-p (npm-run-all2)
 pnpm fix       # prettier --write src, then eslint --fix
 pnpm test      # vitest run
 ```

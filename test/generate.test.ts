@@ -213,7 +213,7 @@ describe('generateGitignore', () => {
 
 describe('updateDepcheck', () => {
   const BASE_DEPCHECK = {
-    ignores: ['@types/node', 'run-z'],
+    ignores: ['@types/node', 'npm-run-all2'],
   }
 
   it('adds the depcheckIgnore packages to ignores', () => {
