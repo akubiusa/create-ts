@@ -45,9 +45,7 @@ async function checkPrerequisites(): Promise<void> {
   try {
     await execa('pnpm', ['--version'])
   } catch {
-    log.error(
-      'Error: pnpm not found. Run "corepack enable" or "npm install -g pnpm".'
-    )
+    log.error('Error: pnpm not found. Run "npm install -g pnpm".')
     process.exit(1)
   }
 }
