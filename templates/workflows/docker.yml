@@ -30,9 +30,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verify-environment-protection:
+    name: Verify environment protection
+    runs-on: ubuntu-latest
+    # Fail closed: an Environment without required reviewers never blocks, so fork PR builds
+    # must not proceed unless `fork-pr-build` has at least one required reviewer.
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && github.event.action != 'closed'
+    permissions:
+      actions: read
+    steps:
+      - name: Require reviewers on the fork-pr-build Environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT_NAME: fork-pr-build
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT_NAME" > "$RUNNER_TEMP/environment.json"; then
+            echo "::error::Could not read the '$ENVIRONMENT_NAME' Environment. Create it with required reviewers (Settings > Environments); see the Docker workflow section of the README."
+            exit 1
+          fi
+          if ! jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and ((.reviewers // []) | length) > 0)' "$RUNNER_TEMP/environment.json" > /dev/null; then
+            echo "::error::The '$ENVIRONMENT_NAME' Environment has no required reviewers, so fork PR builds are blocked. Add required reviewers (Settings > Environments); see the Docker workflow section of the README."
+            exit 1
+          fi
+
   post-approval-request:
     name: Post approval request
     runs-on: ubuntu-latest
+    needs: verify-environment-protection
     # Post the approval request only for fork PRs (not needed on closed)
     if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && github.event.action != 'closed'
     continue-on-error: true
@@ -64,9 +88,9 @@ jobs:
   approval-gate:
     name: Approval gate
     runs-on: ubuntu-latest
-    needs: post-approval-request
-    # Always run, regardless of the result of post-approval-request
-    if: always()
+    needs: [post-approval-request, verify-environment-protection]
+    # Run regardless of the result of post-approval-request, but never when the protection check failed or was cancelled
+    if: always() && (needs.verify-environment-protection.result == 'success' || needs.verify-environment-protection.result == 'skipped')
     # Manual approval via the Environment is required only for fork PRs that are not closed
     environment: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && github.event.action != 'closed' && 'fork-pr-build' || '' }}
     permissions: {}

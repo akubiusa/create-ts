@@ -66,6 +66,10 @@ Inside the generated project, `pnpm run lint`, `pnpm run test` (with `--test`), 
 
 Generated projects require Node.js >=26.13.1 <27 and use Node.js 26 for both the devcontainer and Docker image. The `fastify` test script enables Node.js VM modules so Jest can load ESM dependencies used by request injection. Its Node.js v24.9 minimum is covered by the generated project requirement.
 
+### Docker workflow
+
+With `--docker`, the generated `.github/workflows/docker.yml` builds fork pull requests from `pull_request_target` with a privileged checkout. To keep that safe, create an Environment named `fork-pr-build` in the generated repository (Settings > Environments) and add at least one required reviewer. A job named `Verify environment protection` checks this through the REST API and fails the run when the Environment is missing or has no required reviewers, so fork PR builds stay blocked until it is configured. Naming an Environment alone does not protect anything: GitHub creates it without protection rules when it is first referenced.
+
 ## Development
 
 ```bash
