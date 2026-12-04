@@ -77,19 +77,25 @@ jobs:
 
       - name: 🏷 Bump version and push tag
         id: tag-version
-        uses: mathieudutour/github-tag-action@a22cf08638b34d5badda920f9daf6e72c477b07b # v6.2
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           default_bump: minor
+          # Keep Angular parsing (the v6 analyzer): v7 defaults to conventionalcommits, which makes `feat!:` a major bump
+          commit_analyzer_preset: angular
           custom_release_rules: 'feat:minor,fix:patch,docs:patch,chore:patch,refactor:patch,build:patch,ci:patch,revert:patch,style:patch,test:patch'
 
       - name: 📝 Update package.json version
+        # v7 emits no tag when there are no eligible commits
+        if: steps.tag-version.outputs.new_tag != ''
         run: npm version --no-git-tag-version --allow-same-version ${{ steps.tag-version.outputs.new_version }}
 
       - name: 🚀 Publish
+        if: steps.tag-version.outputs.new_tag != ''
         run: pnpm publish --access public --no-git-checks --ignore-scripts
 
       - name: 📃 Create Release
+        if: steps.tag-version.outputs.new_tag != ''
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
