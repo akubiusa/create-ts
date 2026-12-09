@@ -62,9 +62,17 @@ Invalid values for `--name`, `--org`, `--repo`, `--license` or `--variant` make 
 
 Every project gets `tsconfig.json`, `.prettierrc.yml`, `eslint.config.mjs`, `renovate.json`, `.depcheckrc.json`, `.fixpackrc`, `pnpm-workspace.yaml`, `.devcontainer/devcontainer.json`, `.gitignore`, `.node-version` (the Node.js version used to run the CLI), `LICENSE` (when it can be fetched), `package.json`, `pnpm-lock.yaml`, `.github/workflows/nodejs-ci-pnpm.yml` and the variant's `src/` files. With `--test`, the variant's test files and `tsconfig.test.json` are added. Without it, Jest packages are removed after install.
 
-Inside the generated project, `pnpm run lint`, `pnpm run test` (with `--test`), `pnpm start` and `pnpm run dev` are available.
+Inside the generated project, `pnpm run lint`, `pnpm run build` (`tsc` into `dist/`), `pnpm run test` (with `--test`), `pnpm start` and `pnpm run dev` are available. `pnpm start` and `pnpm run dev` run the TypeScript sources through `tsx`.
 
 Generated projects require Node.js >=26.13.1 <27 and use Node.js 26 for both the devcontainer and Docker image. The `fastify` test script enables Node.js VM modules so Jest can load ESM dependencies used by request injection. Its Node.js v24.9 minimum is covered by the generated project requirement.
+
+### Dockerfile
+
+With `--docker`, the generated `Dockerfile` is multi-stage. The builder stage installs all dependencies and runs `pnpm run build`. The runner stage installs production dependencies only, copies in `dist/` and starts `node dist/src/main.js` through `entrypoint.sh` as the non-root `node` user (uid 1000). The image contains no TypeScript sources, `tsx` or `typescript`. The entry point follows `outDir` and `rootDir` in `tsconfig.json`, so change `entrypoint.sh` together with them.
+
+The app can no longer write as root. Mount `/app/data` as a volume that uid 1000 can write to. A named volume that an earlier root container already populated keeps its root ownership, so fix it once with `chown -R 1000:1000` on the volume, or on the bind-mounted directory.
+
+The pnpm version of the `ghcr.io/pnpm/pnpm` image tag in the `Dockerfile` must equal the one installed by `.devcontainer/devcontainer.json`. A test in this repository checks that the templates agree, and the shared Renovate preset is configured to update both together in generated projects.
 
 ### Docker workflow
 

@@ -93,6 +93,9 @@ describe('patchPackageJson', () => {
     expect(
       (result.jest as Record<string, string[]>).extensionsToTreatAsEsm
     ).toContain('.ts')
+    expect(
+      (result.jest as Record<string, Record<string, string>>).moduleNameMapper
+    ).toEqual({ '^(\\.{1,2}/.*)\\.js$': '$1' })
   })
 
   it('--no-test: scripts.test and the jest field are removed', () => {

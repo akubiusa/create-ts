@@ -34,10 +34,10 @@ Run `pnpm lint` and `pnpm test` before committing. Node.js is pinned in `.node-v
 - `src/generate.ts`: patch / transform helpers (`patchPackageJson`, `patchTsConfig`, `patchDockerWorkflow`, `generateGitignore`, `updateDepcheck`). `generateGitignore` reads a template; the others are pure. Keep them free of other side effects so they stay unit-testable.
 - `src/validate.ts`: validators for project, organization, repository names and the license identifier.
 - `src/types.ts`: `ProjectOptions`, `Variant`, `TemplateConfig`.
-- `templates/`: the payload copied into generated projects: `nodejs/common` (shared files), `nodejs/<variant>` (`template.json`, `package.json`, `pnpm-lock.yaml`, sources, tests), `workflows/`, `gitignore/`. Adding a variant means adding its directory with a `template.json` and extending `Variant` (`src/types.ts`), `VALID_VARIANTS` and the prompt options (`src/prompts.ts`).
-- `test/`: vitest unit tests for `generate.ts` and `validate.ts`.
+- `templates/`: the payload copied into generated projects: `nodejs/common` (shared files), `nodejs/<variant>` (`template.json`, `package.json`, `pnpm-lock.yaml`, sources, tests), `workflows/`, `gitignore/`. Adding a variant means adding its directory with a `template.json` and extending `Variant` (`src/types.ts`), `VALID_VARIANTS` and the prompt options (`src/prompts.ts`). `nodejs/common/Dockerfile` is multi-stage: a `builder` stage runs `pnpm run build`, and the `runner` stage installs production dependencies only and starts `node dist/src/main.js` through `entrypoint.sh` as the non-root `node` user. The entry point follows `outDir`/`rootDir` in `nodejs/common/tsconfig.json`, and the pnpm tag of the `ghcr.io/pnpm/pnpm` image in the Dockerfile must equal the pnpm version in `nodejs/common/.devcontainer/devcontainer.json`.
+- `test/`: vitest unit tests for `generate.ts` and `validate.ts`, plus `test/dockerfile-pnpm.test.ts`, which checks that the pnpm versions in the Dockerfile and `nodejs/common/.devcontainer/devcontainer.json` agree.
 - `typings/`: stub declarations for tsdown's optional peer dependencies.
-- `.github/workflows/template-docker-build.yml`: generates a `base` project with `--docker` and builds its image.
+- `.github/workflows/template-docker-build.yml`: for every variant (`base`, `config-batch`, `fastify`, `discord-bot`) in both CommonJS and ESM it generates a project with `--docker`, builds the image, checks that the image has `dist/src/main.js`, no `src/`, no `tsx`/`typescript` and a non-root user, and starts the container.
 - `.github/workflows/release.yml`: on every push to `main` / `master`, bumps the version from commit types (the bump rules are the `custom_release_rules` in that workflow), tags, builds, lints and runs `pnpm publish`. Do not bump the version in `package.json` or publish manually.
 
 ## templates/ is not linted
@@ -49,6 +49,7 @@ The Fastify template's test script enables Node.js VM modules for ESM dependenci
 ## Conventions
 
 - ESM only (`"type": "module"`). Local imports use explicit `.js` extensions even for `.ts` sources (`import { readTemplate } from './template.js'`), and Node built-ins use the `node:` prefix.
+- Template relative imports in `templates/nodejs/*/src` use explicit `.js` extensions so the compiled ESM output runs under `node`. The Jest `moduleNameMapper` in each variant's `package.json` and in `patchPackageJson` maps them back to the `.ts` sources, so keep them in sync.
 - Prettier: no semicolons, single quotes, `trailingComma: es5`, `printWidth: 80`, `arrowParens: always`, LF. Run `pnpm fix` before committing. Prettier only covers `src`.
 - TypeScript is strict (`noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`). Do not introduce unused symbols.
 - Output goes through `@clack/prompts` (`log.error`, `log.warn`, `outro`, `cancel`), not raw `console.log` / `console.error`.
