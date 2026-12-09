@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits } from 'discord.js'
 import { ConfigFramework } from '@book000/node-utils'
-import { ConfigInterface } from './config'
-import { Discord } from './discord'
+import { ConfigInterface } from './config.js'
+import { Discord } from './discord.js'
 
 /**
  * Configuration framework implementation.
