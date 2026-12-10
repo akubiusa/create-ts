@@ -103,8 +103,13 @@ jobs:
         run: pnpm --dir "$RUNNER_TEMP/template-probe" run test
 
   docker-build:
-    name: Docker build
+    name: Docker build (${{ matrix.variant }}, ${{ matrix.module }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, config-batch, fastify, discord-bot]
+        module: [cjs, esm]
 
     steps:
       - name: Checkout
@@ -127,16 +132,73 @@ jobs:
         run: pnpm run build
 
       - name: Generate project
+        env:
+          VARIANT: ${{ matrix.variant }}
+          MODULE: ${{ matrix.module }}
         run: |
+          module_flag=--no-esm
+          if [ "$MODULE" = esm ]; then module_flag=--esm; fi
           node dist/index.mjs "$RUNNER_TEMP/docker-probe" \
             --name docker-probe --org book000 --repo docker-probe \
             --description probe --author book000 --license MIT --homepage "" \
             --bug-url https://github.com/book000/docker-probe/issues \
-            --variant base --no-esm --no-test --docker \
+            --variant "$VARIANT" "$module_flag" --no-test --docker \
             --no-ignore-data --no-add-reviewer --overwrite
 
       - name: Build generated Docker image
-        run: docker build "$RUNNER_TEMP/docker-probe"
+        run: docker build -t docker-probe "$RUNNER_TEMP/docker-probe"
+
+      - name: Check image contents
+        run: |
+          docker run --rm --entrypoint sh docker-probe -c '
+            test -f dist/src/main.js &&
+            test ! -e src &&
+            test ! -e node_modules/tsx &&
+            test ! -e node_modules/typescript
+          '
+
+      - name: Start the base container
+        if: matrix.variant == 'base'
+        run: |
+          test "$(docker run --rm docker-probe)" = 'Hello, World!'
+
+      - name: Start the config-batch container
+        if: matrix.variant == 'config-batch'
+        run: |
+          mkdir "$RUNNER_TEMP/config"
+          echo '{}' > "$RUNNER_TEMP/config/config.json"
+          docker run --rm -v "$RUNNER_TEMP/config/config.json:/app/data/config.json:ro" docker-probe > "$RUNNER_TEMP/start.log" 2>&1 || { cat "$RUNNER_TEMP/start.log"; exit 1; }
+          cat "$RUNNER_TEMP/start.log"
+          if grep -E 'ERR_MODULE_NOT_FOUND|Cannot find module' "$RUNNER_TEMP/start.log"; then exit 1; fi
+
+      - name: Start the discord-bot container
+        if: matrix.variant == 'discord-bot'
+        run: |
+          mkdir "$RUNNER_TEMP/config"
+          echo '{"token":"dummy"}' > "$RUNNER_TEMP/config/config.json"
+          if timeout 60 docker run --rm -v "$RUNNER_TEMP/config/config.json:/app/data/config.json:ro" docker-probe > "$RUNNER_TEMP/start.log" 2>&1; then
+            echo 'Expected the bot to exit non-zero with an invalid token' >&2
+            cat "$RUNNER_TEMP/start.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/start.log"
+          # The app must reach discord.js login; module resolution errors mean the compiled output is broken.
+          if grep -E 'ERR_MODULE_NOT_FOUND|Cannot find module' "$RUNNER_TEMP/start.log"; then exit 1; fi
+          grep -F 'DiscordjsError' "$RUNNER_TEMP/start.log"
+
+      - name: Start the fastify container
+        if: matrix.variant == 'fastify'
+        run: |
+          docker run -d --name docker-probe-app -p 127.0.0.1::3000 docker-probe
+          port="$(docker port docker-probe-app 3000/tcp | head -1 | sed 's/.*://')"
+          body=''
+          for _ in $(seq 1 30); do
+            if body="$(curl -fsS "http://127.0.0.1:$port/")"; then break; fi
+            sleep 1
+          done
+          docker logs docker-probe-app
+          test "$body" = '{"status":"ok"}'
+          test "$(docker exec docker-probe-app cat /proc/1/cmdline | tr '\0' ' ')" = 'node dist/src/main.js '
 
       - name: Check test dependencies were removed
         run: |

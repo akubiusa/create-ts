@@ -1,4 +1,4 @@
 #!/bin/sh
 set -e
 
-exec pnpm start
+exec node dist/src/main.js

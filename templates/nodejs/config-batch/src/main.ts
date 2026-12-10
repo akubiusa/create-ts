@@ -1,5 +1,5 @@
 import { ConfigFramework } from '@book000/node-utils'
-import { ConfigInterface } from './config'
+import { ConfigInterface } from './config.js'
 
 /**
  * Configuration framework implementation.
