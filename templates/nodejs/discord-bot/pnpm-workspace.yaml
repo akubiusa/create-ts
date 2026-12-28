@@ -3,3 +3,6 @@ allowBuilds:
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - '@book000/*'
+overrides:
+  'minimatch@^9.0.0 || ^10.0.0': ^11.0.13
+  'glob@^10.0.0 || ^13.0.0': ^14.0.9
